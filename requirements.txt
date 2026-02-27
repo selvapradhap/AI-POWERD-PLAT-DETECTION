@@ -1,0 +1,7 @@
+flask==3.0.0
+flask-cors==4.0.0
+tensorflow==2.14.0
+keras==2.14.0
+Pillow==10.1.0
+ultralytics==8.0.228
+numpy==1.24.3

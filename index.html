@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Powered Plant Security & Health Guardian</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: #f3f9f3;
+      margin: 0;
+      color: #222;
+    }
+    header {
+      background: #2d6a4f;
+      color: white;
+      text-align: center;
+      padding: 1rem 0;
+    }
+    h1 { margin: 0.2em 0; }
+    main {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      padding: 1rem;
+      max-width: 800px;
+      margin: auto;
+    }
+    section {
+      background: white;
+      border-radius: 10px;
+      padding: 1rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    video, canvas {
+      display: block;
+      margin: 1rem auto;
+      width: 100%;
+      max-width: 400px;
+      border-radius: 8px;
+      background: #eee;
+    }
+    .buttons {
+      display: flex;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    button {
+      padding: 0.5rem 1rem;
+      border: none;
+      background: #40916c;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button:hover { background: #52b788; }
+    input[type="file"] { padding: 0.3rem; }
+    .results, .security, .assistant, .history { text-align: center; }
+    #resultBox, #alertBox {
+      background: #f0fdf4;
+      padding: 1rem;
+      border-radius: 8px;
+      border: 1px solid #b7e4c7;
+      margin-top: 0.5rem;
+    }
+    .chat-box {
+      border: 1px solid #ccc;
+      height: 200px;
+      overflow-y: auto;
+      padding: 0.5rem;
+      background: #fff;
+      border-radius: 8px;
+    }
+    .chat-input {
+      display: flex;
+      margin-top: 0.5rem;
+    }
+    .chat-input input {
+      flex: 1;
+      padding: 0.5rem;
+      border: 1px solid #ccc;
+      border-radius: 6px 0 0 6px;
+    }
+    .chat-input button {
+      border-radius: 0 6px 6px 0;
+      background: #1b4332;
+    }
+    footer {
+      background: #081c15;
+      color: white;
+      text-align: center;
+      padding: 0.7rem;
+      margin-top: 1rem;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌿 AI-Powered Plant Security & Health Guardian</h1>
+    <p>Monitor, Protect & Nurture Your Plants with AI</p>
+  </header>
+
+  <main>
+    <section class="camera-section">
+      <h2>📸 Plant Monitoring</h2>
+      <video id="camera" autoplay></video>
+      <div class="buttons">
+        <button id="startCamera">Start Camera</button>
+        <button id="capture">Capture Image</button>
+        <input type="file" id="uploadImage" accept="image/*" />
+      </div>
+      <canvas id="snapshot"></canvas>
+    </section>
+
+    <section class="results">
+      <h2>🧠 AI Health Detection</h2>
+      <div id="resultBox">No data yet. Capture or upload a plant image.</div>
+    </section>
+
+    <section class="security">
+      <h2>🔔 Security Alerts</h2>
+      <div id="alertBox">No intrusions detected.</div>
+    </section>
+
+    <section class="assistant">
+      <h2>💬 AI Plant Assistant</h2>
+      <div class="chat-box" id="chatBox">
+        <p><strong>Bot:</strong> Hi! Ask me about your plant’s health 🌱</p>
+      </div>
+      <div class="chat-input">
+        <input type="text" id="userInput" placeholder="Ask me something..." />
+        <button id="sendBtn">Send</button>
+      </div>
+    </section>
+
+    <section class="history">
+      <h2>📊 Health History</h2>
+      <ul id="historyList"></ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Made by Team logic loom | Mahendra Engineering College</p>
+  </footer>
+
+  <script>
+    const video = document.getElementById("camera");
+    const canvas = document.getElementById("snapshot");
+    const ctx = canvas.getContext("2d");
+    // Absolute server endpoint so page can be opened from file:// and still POST
+    const ANALYZE_URL = 'http://127.0.0.1:5000/analyze';
+    const resultBox = document.getElementById("resultBox");
+    const alertBox = document.getElementById("alertBox");
+    const historyList = document.getElementById("historyList");
+
+    // Start camera
+    document.getElementById("startCamera").addEventListener("click", async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+      } catch (err) {
+        alert("Camera access denied or not available.");
+      }
+    });
+
+    // Capture snapshot and POST to server
+    document.getElementById("capture").addEventListener("click", () => {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0);
+      canvas.toBlob(blob => {
+        if (blob) sendImageBlob(blob);
+      }, 'image/jpeg', 0.9);
+    });
+
+    // Upload image and POST to server
+    document.getElementById("uploadImage").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+          canvas.toBlob(blob => {
+            if (blob) sendImageBlob(blob, file.name);
+          }, 'image/jpeg', 0.9);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Send image blob to server /analyze and update UI
+    async function sendImageBlob(blob, filename = 'capture.jpg') {
+      const form = new FormData();
+      form.append('image', blob, filename);
+      resultBox.textContent = 'Analyzing...';
+      try {
+        const resp = await fetch(ANALYZE_URL, { method: 'POST', body: form });
+        if (!resp.ok) {
+          const txt = await resp.text();
+          resultBox.textContent = 'Server error: ' + resp.status;
+          addHistory('Server error: ' + resp.status);
+          return;
+        }
+        const json = await resp.json();
+        // Update plant result
+        if (json.plant) {
+          const p = json.plant;
+          resultBox.innerHTML = ` <strong>${p.label}</strong> (${p.confidence})<br>${p.remedy}`;
+          addHistory(`${p.label} (${p.confidence})`);
+        }
+        // Update intrusions
+        if (json.intrusions && json.intrusions.length) {
+          alertBox.textContent = '🚨 Intrusion detected: ' + json.intrusions.map(i=>i.class).join(', ');
+          alertBox.style.background = '#ffe5e5';
+        } else {
+          alertBox.textContent = 'No intrusions detected.';
+          alertBox.style.background = '#f0fdf4';
+        }
+        // If server returned a thumbnail, optionally display it in the canvas
+        if (json.thumbnail && json.thumbnail.startsWith('data:image')) {
+          const thumbImg = new Image();
+          thumbImg.onload = () => {
+            canvas.width = thumbImg.width;
+            canvas.height = thumbImg.height;
+            ctx.drawImage(thumbImg, 0, 0);
+          };
+          thumbImg.src = json.thumbnail;
+        }
+      } catch (err) {
+        resultBox.textContent = 'Error: ' + err.message;
+        addHistory('Error: ' + err.message);
+      }
+    }
+
+    // Add to history list
+    function addHistory(entry) {
+      const li = document.createElement("li");
+      const ts = new Date().toLocaleString();
+      li.textContent = `${ts} — ${entry}`;
+      historyList.prepend(li);
+    }
+
+    // Fake intrusion alert simulation
+    setInterval(() => {
+      if (Math.random() < 0.1) {
+        alertBox.textContent = "🚨 Intrusion Detected! Animal/Human nearby!";
+        alertBox.style.background = "#ffe5e5";
+      } else {
+        alertBox.textContent = "No intrusions detected.";
+        alertBox.style.background = "#f0fdf4";
+      }
+    }, 8000);
+
+    // Simple AI Chat Simulation
+    const chatBox = document.getElementById("chatBox");
+    const input = document.getElementById("userInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    sendBtn.addEventListener("click", () => {
+      const text = input.value.trim();
+      if (!text) return;
+      appendMessage("You", text);
+      input.value = "";
+      setTimeout(() => {
+        appendMessage("Bot", generateBotReply(text));
+      }, 800);
+    });
+
+    function appendMessage(sender, msg) {
+      const p = document.createElement("p");
+      p.innerHTML = `<strong>${sender}:</strong> ${msg}`;
+      chatBox.appendChild(p);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function generateBotReply(text) {
+      const t = text.toLowerCase();
+      if (t.includes("how") && t.includes("plant"))
+        return "Your plant is looking great! Just make sure to water it regularly 💧";
+      if (t.includes("disease")) return "If you notice yellow spots, apply neem oil once a week.";
+      if (t.includes("water")) return "Water the plant early in the morning or late evening.";
+      return "I'm still learning! Try asking about your plant’s health or care.";
+    }
+  </script>
+</body>
+</html>
